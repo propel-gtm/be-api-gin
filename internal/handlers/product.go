@@ -41,12 +41,10 @@ func (h *ProductHandler) ListProducts(c *gin.Context) {
 		return
 	}
 
-	// Set InStock field for frontend compatibility
+	// V2: Set ImageUrl from first image if available
 	for i := range products {
-		products[i].InStock = products[i].Available
-		// Set ImageUrl from first image if available
 		if len(products[i].Images) > 0 {
-			products[i].ImageUrl = products[i].Images[0]
+			products[i].ImageUrl = products[i].Images[0].URL
 		}
 	}
 
@@ -80,18 +78,15 @@ func (h *ProductHandler) GetProduct(c *gin.Context) {
 		return
 	}
 
-	// Get inventory info
+	// V2: Get inventory info and set availability
 	inventory, err := h.grpcClients.GetInventory(c.Request.Context(), id)
 	if err == nil {
-		product.Stock = inventory.Quantity
-		product.Available = inventory.Available
+		product.IsAvailable = inventory.Available
 	}
 
-	// Set InStock field for frontend compatibility
-	product.InStock = product.Available
-	// Set ImageUrl from first image if available
+	// V2: Set ImageUrl from first image if available
 	if len(product.Images) > 0 {
-		product.ImageUrl = product.Images[0]
+		product.ImageUrl = product.Images[0].URL
 	}
 
 	c.JSON(http.StatusOK, product)

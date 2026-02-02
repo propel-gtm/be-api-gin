@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -125,25 +126,37 @@ func handleGRPCError(err error) error {
 }
 
 // --- Listing Service Methods ---
+// V2 BREAKING CHANGES: All product responses now use new structured types
 
 // ListProducts fetches products from the listing service
+// V2 BREAKING: Returns Product with PriceInfo instead of float64 price
 func (c *Clients) ListProducts(ctx context.Context, page, limit int, category, search string) ([]*models.Product, int64, error) {
 	// TODO: Implement actual gRPC call when proto files are available
-	// For now, return mock data for development
+	// V2: Return mock data with new structured types
 	products := []*models.Product{
 		{
 			ID:          "prod-001",
 			Name:        "Sample Product",
 			Description: "A sample product for testing",
-			Price:       29.99,
-			Category:    "electronics",
-			Available:   true,
+			Price: models.PriceInfo{
+				Amount:       2999, // V2 BREAKING: cents instead of dollars
+				Currency:     "USD",
+				DisplayValue: "$29.99",
+			},
+			Category: "electronics",
+			Images: []models.ImageInfo{
+				{URL: "https://example.com/img1.jpg", IsPrimary: true},
+			},
+			VendorID:    "vendor-001", // V2 BREAKING: was seller_id
+			IsAvailable: true,         // V2 BREAKING: was inStock
+			SKU:         "SKU-001",
 		},
 	}
 	return products, 1, nil
 }
 
 // GetProduct fetches a single product from the listing service
+// V2 BREAKING: Returns Product with PriceInfo instead of float64 price
 func (c *Clients) GetProduct(ctx context.Context, id string) (*models.Product, error) {
 	// TODO: Implement actual gRPC call
 	if id == "not-found" {
@@ -153,33 +166,55 @@ func (c *Clients) GetProduct(ctx context.Context, id string) (*models.Product, e
 		ID:          id,
 		Name:        "Sample Product",
 		Description: "A sample product for testing",
-		Price:       29.99,
-		Category:    "electronics",
-		Available:   true,
+		Price: models.PriceInfo{
+			Amount:       2999, // V2 BREAKING: cents instead of dollars
+			Currency:     "USD",
+			DisplayValue: "$29.99",
+		},
+		Category: "electronics",
+		Images: []models.ImageInfo{
+			{URL: "https://example.com/img1.jpg", IsPrimary: true},
+		},
+		VendorID:    "vendor-001", // V2 BREAKING: was seller_id
+		IsAvailable: true,         // V2 BREAKING: was inStock
+		SKU:         "SKU-001",
 	}, nil
 }
 
 // CreateProduct creates a new product via the listing service
+// V2 BREAKING: Returns Product with new field names and types
 func (c *Clients) CreateProduct(ctx context.Context, req *models.CreateProductRequest, userID string) (*models.Product, error) {
 	// TODO: Implement actual gRPC call
+	// V2: Convert request price to PriceInfo
+	images := make([]models.ImageInfo, len(req.Images))
+	for i, url := range req.Images {
+		images[i] = models.ImageInfo{URL: url, IsPrimary: i == 0}
+	}
+
 	return &models.Product{
 		ID:          "prod-new",
 		Name:        req.Name,
 		Description: req.Description,
-		Price:       req.Price,
+		Price: models.PriceInfo{
+			Amount:       int64(req.Price * 100), // Convert to cents
+			Currency:     "USD",
+			DisplayValue: "$" + string(rune(int(req.Price))),
+		},
 		Category:    req.Category,
-		Images:      req.Images,
-		SellerID:    userID,
-		Available:   true,
+		Images:      images,
+		VendorID:    userID, // V2 BREAKING: was SellerID
+		IsAvailable: true,   // V2 BREAKING: was Available
+		SKU:         "SKU-NEW",
 	}, nil
 }
 
 // UpdateProduct updates an existing product
+// V2 BREAKING: Returns Product with new field names
 func (c *Clients) UpdateProduct(ctx context.Context, id string, req *models.UpdateProductRequest, userID string) (*models.Product, error) {
 	// TODO: Implement actual gRPC call
 	return &models.Product{
 		ID:       id,
-		SellerID: userID,
+		VendorID: userID, // V2 BREAKING: was SellerID
 	}, nil
 }
 
@@ -190,6 +225,8 @@ func (c *Clients) DeleteProduct(ctx context.Context, id, userID string) error {
 }
 
 // --- Inventory Service Methods ---
+// Note: Inventory type kept for internal compatibility
+// External API should migrate to StockLevel
 
 // GetInventory gets inventory for a product
 func (c *Clients) GetInventory(ctx context.Context, productID string) (*models.Inventory, error) {
@@ -237,60 +274,131 @@ func (c *Clients) CancelReservation(ctx context.Context, reservationID string) e
 }
 
 // --- User/Order Service Methods ---
+// V2 BREAKING CHANGES: All order responses now use new structured types
 
 // ListOrders fetches orders for a user
-func (c *Clients) ListOrders(ctx context.Context, userID string, page, limit int, status string) ([]*models.Order, int64, error) {
+// V2 BREAKING: Returns Order with CustomerID instead of UserID, LineItems instead of Items
+func (c *Clients) ListOrders(ctx context.Context, userID string, page, limit int, statusFilter string) ([]*models.Order, int64, error) {
 	// TODO: Implement actual gRPC call
 	return []*models.Order{}, 0, nil
 }
 
 // GetOrder fetches a single order
+// V2 BREAKING: Returns Order with new field structure
 func (c *Clients) GetOrder(ctx context.Context, orderID, userID string) (*models.Order, error) {
 	// TODO: Implement actual gRPC call
 	if orderID == "not-found" {
 		return nil, ErrNotFound
 	}
 	return &models.Order{
-		ID:     orderID,
-		UserID: userID,
-		Status: "pending",
+		ID:         orderID,
+		CustomerID: userID, // V2 BREAKING: was UserID
+		OrderStatus: models.OrderStatus{ // V2 BREAKING: was Status string
+			Code:        "pending",
+			DisplayName: "Pending",
+			UpdatedAt:   time.Now(),
+		},
+		Totals: models.OrderTotals{
+			GrandTotal: models.MoneyAmount{
+				Amount:       0,
+				Currency:     "USD",
+				DisplayValue: "$0.00",
+			},
+		},
+		ShippingAddr: models.AddressV2{
+			Line1:       "",
+			City:        "",
+			State:       "",
+			PostalCode:  "",
+			CountryCode: "US",
+		},
 	}, nil
 }
 
 // CreateOrder creates a new order
+// V2 BREAKING: Returns Order with new field structure
 func (c *Clients) CreateOrder(ctx context.Context, userID string, req *models.CreateOrderRequest, reservationIDs []string) (*models.Order, error) {
 	// TODO: Implement actual gRPC call
-	var items []models.OrderItem
-	var total float64
+	var lineItems []models.LineItem
+	var totalCents int64
 	for _, item := range req.Items {
-		orderItem := models.OrderItem{
-			ProductID:  item.ProductID,
-			Quantity:   item.Quantity,
-			UnitPrice:  29.99, // Would come from product lookup
-			TotalPrice: float64(item.Quantity) * 29.99,
+		unitPriceCents := int64(2999) // Would come from product lookup
+		lineTotalCents := int64(item.Quantity) * unitPriceCents
+
+		lineItem := models.LineItem{
+			ListingID: item.ProductID, // V2 BREAKING: was ProductID
+			SKU:       "SKU-" + item.ProductID,
+			Title:     "Product " + item.ProductID, // V2 BREAKING: was ProductName
+			Quantity:  item.Quantity,
+			UnitPrice: models.MoneyAmount{ // V2 BREAKING: was float64
+				Amount:       unitPriceCents,
+				Currency:     "USD",
+				DisplayValue: "$29.99",
+			},
+			LineTotal: models.MoneyAmount{ // V2 BREAKING: was TotalPrice float64
+				Amount:       lineTotalCents,
+				Currency:     "USD",
+				DisplayValue: "$" + string(rune(lineTotalCents/100)),
+			},
 		}
-		items = append(items, orderItem)
-		total += orderItem.TotalPrice
+		lineItems = append(lineItems, lineItem)
+		totalCents += lineTotalCents
 	}
 
 	return &models.Order{
-		ID:             "order-new",
-		UserID:         userID,
-		Items:          items,
-		Status:         "pending",
-		TotalAmount:    total,
-		ShippingAddr:   req.ShippingAddr,
+		ID:         "order-new",
+		CustomerID: userID, // V2 BREAKING: was UserID
+		LineItems:  lineItems, // V2 BREAKING: was Items
+		OrderStatus: models.OrderStatus{ // V2 BREAKING: was Status string
+			Code:        "pending",
+			DisplayName: "Pending",
+			UpdatedAt:   time.Now(),
+		},
+		Totals: models.OrderTotals{ // V2 BREAKING: was TotalAmount float64
+			Subtotal: models.MoneyAmount{
+				Amount:       totalCents,
+				Currency:     "USD",
+				DisplayValue: "$" + string(rune(totalCents/100)),
+			},
+			Tax: models.MoneyAmount{
+				Amount:       0,
+				Currency:     "USD",
+				DisplayValue: "$0.00",
+			},
+			Shipping: models.MoneyAmount{
+				Amount:       0,
+				Currency:     "USD",
+				DisplayValue: "$0.00",
+			},
+			GrandTotal: models.MoneyAmount{
+				Amount:       totalCents,
+				Currency:     "USD",
+				DisplayValue: "$" + string(rune(totalCents/100)),
+			},
+		},
+		ShippingAddr: models.AddressV2{ // V2 BREAKING: was Address
+			Line1:       req.ShippingAddr.Street, // V2 BREAKING: street split to line1/line2
+			City:        req.ShippingAddr.City,
+			State:       req.ShippingAddr.State,
+			PostalCode:  req.ShippingAddr.PostalCode,
+			CountryCode: req.ShippingAddr.Country, // V2 BREAKING: was Country
+		},
 		ReservationIDs: reservationIDs,
 	}, nil
 }
 
 // UpdateOrderStatus updates the status of an order
-func (c *Clients) UpdateOrderStatus(ctx context.Context, orderID, userID, status string) (*models.Order, error) {
+// V2 BREAKING: Returns Order with OrderStatus struct instead of Status string
+func (c *Clients) UpdateOrderStatus(ctx context.Context, orderID, userID, statusCode string) (*models.Order, error) {
 	// TODO: Implement actual gRPC call
 	return &models.Order{
-		ID:     orderID,
-		UserID: userID,
-		Status: status,
+		ID:         orderID,
+		CustomerID: userID, // V2 BREAKING: was UserID
+		OrderStatus: models.OrderStatus{ // V2 BREAKING: was Status string
+			Code:        statusCode,
+			DisplayName: statusCode, // Would be properly formatted
+			UpdatedAt:   time.Now(),
+		},
 	}, nil
 }
 
