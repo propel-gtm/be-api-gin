@@ -225,8 +225,8 @@ func (h *OrderHandler) CancelOrder(c *gin.Context) {
 		return
 	}
 
-	// Check if order can be cancelled
-	if order.Status != "pending" && order.Status != "confirmed" {
+	// V2: Check if order can be cancelled using new OrderStatus struct
+	if order.OrderStatus.Code != "pending" && order.OrderStatus.Code != "confirmed" {
 		c.JSON(http.StatusBadRequest, models.ErrorResponse{
 			Error:   "Cannot cancel order",
 			Message: "Order can only be cancelled when in pending or confirmed status",
