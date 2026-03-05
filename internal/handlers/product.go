@@ -97,6 +97,32 @@ func (h *ProductHandler) GetProduct(c *gin.Context) {
 	c.JSON(http.StatusOK, product)
 }
 
+// CheckSkuExists checks if a SKU exists
+// GET /api/v1/products/sku/:sku/exists
+func (h *ProductHandler) CheckSkuExists(c *gin.Context) {
+	sku := c.Param("sku")
+	if sku == "" {
+		c.JSON(http.StatusBadRequest, models.ErrorResponse{
+			Error:   "Invalid SKU",
+			Message: "SKU is required",
+		})
+		return
+	}
+
+	exists, err := h.grpcClients.CheckSkuExists(c.Request.Context(), sku)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, models.ErrorResponse{
+			Error:   "Failed to check SKU",
+			Message: err.Error(),
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"exists": exists,
+	})
+}
+
 // CreateProduct creates a new product
 // POST /api/v1/products
 func (h *ProductHandler) CreateProduct(c *gin.Context) {

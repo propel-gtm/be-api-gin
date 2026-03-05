@@ -16,9 +16,10 @@ type Config struct {
 	JWTExpiration int // in hours
 
 	// gRPC service addresses
-	UserServiceAddr      string
-	ListingServiceAddr   string
-	InventoryServiceAddr string
+	UserServiceAddr       string
+	ListingServiceAddr    string
+	InventoryServiceAddr  string
+	ListingServiceHTTPURL string
 
 	// CORS settings
 	AllowedOrigins []string
@@ -30,15 +31,16 @@ type Config struct {
 // Load reads configuration from environment variables
 func Load() *Config {
 	return &Config{
-		Port:                 getEnv("PORT", "8080"),
-		Environment:          getEnv("ENVIRONMENT", "development"),
-		JWTSecret:            getEnv("JWT_SECRET", "your-secret-key-change-in-production"),
-		JWTExpiration:        getEnvAsInt("JWT_EXPIRATION_HOURS", 24),
-		UserServiceAddr:      getEnv("USER_SERVICE_ADDR", "localhost:50051"),
-		ListingServiceAddr:   getEnv("LISTING_SERVICE_ADDR", "localhost:50052"),
-		InventoryServiceAddr: getEnv("INVENTORY_SERVICE_ADDR", "localhost:50053"),
-		AllowedOrigins:       getEnvAsSlice("ALLOWED_ORIGINS", []string{"http://localhost:3000"}),
-		RateLimit:            getEnvAsInt("RATE_LIMIT", 100),
+		Port:                  getEnv("PORT", "8080"),
+		Environment:           getEnv("ENVIRONMENT", "development"),
+		JWTSecret:             getEnv("JWT_SECRET", "your-secret-key-change-in-production"),
+		JWTExpiration:         getEnvAsInt("JWT_EXPIRATION_HOURS", 24),
+		UserServiceAddr:       getEnv("USER_SERVICE_ADDR", "localhost:50051"),
+		ListingServiceAddr:    getEnv("LISTING_SERVICE_ADDR", "localhost:50052"),
+		InventoryServiceAddr:  getEnv("INVENTORY_SERVICE_ADDR", "localhost:50053"),
+		ListingServiceHTTPURL: getEnv("LISTING_SERVICE_HTTP_URL", "http://localhost:8082"),
+		AllowedOrigins:        getEnvAsSlice("ALLOWED_ORIGINS", []string{"http://localhost:3000"}),
+		RateLimit:             getEnvAsInt("RATE_LIMIT", 100),
 	}
 }
 

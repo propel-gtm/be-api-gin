@@ -2,8 +2,13 @@ package grpc
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
+	"net/http"
+	"net/url"
+	"strings"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -187,6 +192,39 @@ func (c *Clients) UpdateProduct(ctx context.Context, id string, req *models.Upda
 func (c *Clients) DeleteProduct(ctx context.Context, id, userID string) error {
 	// TODO: Implement actual gRPC call
 	return nil
+}
+
+// CheckSkuExists checks if a SKU already exists in the listing service.
+// This currently uses the REST endpoint because the proto contract does not yet expose this method.
+func (c *Clients) CheckSkuExists(ctx context.Context, sku string) (bool, error) {
+	baseURL := strings.TrimRight(c.config.ListingServiceHTTPURL, "/")
+	endpoint := fmt.Sprintf("%s/api/v1/products/sku/%s/exists", baseURL, url.PathEscape(sku))
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return false, err
+	}
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return false, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return false, fmt.Errorf("listing service returned status %d", resp.StatusCode)
+	}
+
+	// NOTE: This intentionally depends on the "exists" key in provider payload.
+	// If provider renames it (e.g. to "found") without compatibility, this decodes as false.
+	var payload struct {
+		Exists bool `json:"exists"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		return false, err
+	}
+
+	return payload.Exists, nil
 }
 
 // --- Inventory Service Methods ---

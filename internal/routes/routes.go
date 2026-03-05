@@ -38,6 +38,7 @@ func Setup(cfg *config.Config, grpcClients *grpcclient.Clients) *gin.Engine {
 			// Public routes
 			products.GET("", productHandler.ListProducts)
 			products.GET("/:id", productHandler.GetProduct)
+			products.GET("/sku/:sku/exists", productHandler.CheckSkuExists)
 
 			// Protected routes
 			products.POST("", middleware.AuthMiddleware(cfg), productHandler.CreateProduct)
